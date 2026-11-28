@@ -30,6 +30,47 @@ A full-screen live vessel tracking interface (`src/pages/Tracker.tsx`, `public/t
 
 ---
 
+## Architecture
+
+### Application & Routing Architecture
+
+AquaTrace is structured as a lightweight React 19 single-page application using a custom `popstate`-based client router (`src/router.ts`) with lazy-loaded route pages (`src/App.tsx`):
+
+```mermaid
+flowchart TD
+    User["User Browser (Desktop / Mobile)"] --> Router["Client Router (src/router.ts)"]
+    Router -->|"/ "| Dashboard["Command Dashboard (src/App.tsx)"]
+    Router -->|"/who-discharged"| Attribution["Who Discharged Suite (src/pages/WhoDischarged.tsx)"]
+    Router -->|"/tracker"| TrackerWrapper["Tracker Wrapper (src/pages/Tracker.tsx)"]
+
+    Dashboard --> Hero3D["Three.js 3D Tanker & Ocean Shader (ShipScene.tsx)"]
+    Dashboard --> TacticalMap["3D Tilted SAR + AIS Map (OceanMap.tsx)"]
+    Dashboard --> Matrix["Correlation Matrix & Dossier (Matrix.tsx / DossierModal.tsx)"]
+
+    Attribution --> Data["Correlated Vessel Dataset (src/data.ts)"]
+    Attribution --> Dossier["MARPOL Legal Evidence Dossier (DossierModal.tsx)"]
+
+    TrackerWrapper -->|"iframe / postMessage"| TrackerHTML["Standalone MapLibre Tracker (public/tracker.html)"]
+    TrackerHTML -->|"Raster / Vector Tiles"| Tiles["Esri World Imagery / CARTO Positron & Dark Matter"]
+    TrackerHTML <-->|"ws://localhost:3001/ws"| AISBackend["Live AIS WebSocket Feed (Port 3001)"]
+```
+
+### SAR + AIS Attribution Pipeline
+
+The forensic attribution workflow correlates Sentinel-1 radar detections with vessel AIS trajectories:
+
+```mermaid
+flowchart LR
+    SAR["Sentinel-1A SAR Imagery (-8.2 dB VV)"] --> Slick["Slick Morphology & Area Extraction (14.5 km²)"]
+    Slick --> Drift["Eulerian Drift Back-Projection (Wind & Current Vectors)"]
+    AIS["AIS Vessel Trajectories (IMO / MMSI / Heading)"] --> Intersect["Spatio-Temporal Proximity & CPA/TCPA Matching"]
+    Drift --> Intersect
+    Intersect --> Score["Multi-Factor Confidence Ranking (0–100%)"]
+    Score --> Output["MARPOL Annex I Evidence Dossier"]
+```
+
+---
+
 ## Tech Stack
 
 - **Framework**: React 19, TypeScript 5.7, Vite 8
