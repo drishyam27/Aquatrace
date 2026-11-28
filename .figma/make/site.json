@@ -1,0 +1,10 @@
+{
+  "description": "Helps maritime investigators detect satellite oil slicks, correlate AIS vessel trajectories, and rank likely sources with live alerts and incident reports.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
