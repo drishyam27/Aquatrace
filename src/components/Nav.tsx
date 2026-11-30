@@ -2,12 +2,28 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, ArrowUpRight, ChevronDown, Gauge, SatelliteDish } from 'lucide-react'
 import { Container, LiveDot } from './ui'
 import { navigate, usePath } from '../router'
+import { fetchBackendHealth, type BackendHealth } from '../api'
 
 export function Nav() {
   const [open, setOpen] = useState(false)
+  const [health, setHealth] = useState<BackendHealth | null>(null)
   const ref = useRef<HTMLDivElement>(null)
   const path = usePath()
   const isTracker = path.startsWith('/tracker')
+
+  useEffect(() => {
+    let active = true
+    fetchBackendHealth()
+      .then((h) => {
+        if (active) setHealth(h)
+      })
+      .catch(() => {
+        if (active) setHealth(null)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   useEffect(() => {
     if (!open) return
@@ -23,23 +39,32 @@ export function Nav() {
   }, [open])
 
   const isWhoDischarged = path.startsWith('/who-discharged')
+  const isSarLab = path.startsWith('/sar-lab')
 
-  const items = isWhoDischarged
-    ? [
-        { label: 'Overview Dashboard', href: '/', Icon: ArrowRight },
-        { label: 'Who Discharged (Active)', href: '/who-discharged', Icon: ArrowRight },
-        { label: 'Live AIS Tracker', href: '/tracker', Icon: ArrowUpRight },
-      ]
-    : isTracker
-    ? [
-        { label: 'Overview Dashboard', href: '/', Icon: ArrowRight },
-        { label: 'Who Discharged (Attribution)', href: '/who-discharged', Icon: ArrowRight },
-        { label: 'Live AIS Tracker (Active)', href: '/tracker', Icon: ArrowUpRight },
-      ]
-    : [
-        { label: 'Who Discharged (Attribution)', href: '/who-discharged', Icon: ArrowRight },
-        { label: 'Live AIS Tracker', href: '/tracker', Icon: ArrowUpRight },
-      ]
+  const items = [
+    ...(path !== '/' ? [{ label: 'Overview Dashboard', href: '/', Icon: ArrowRight }] : []),
+    {
+      label: isSarLab ? 'SAR Lab & PDF Report (Active)' : 'SAR Lab & PDF Report',
+      href: '/sar-lab',
+      Icon: ArrowRight,
+    },
+    {
+      label: isWhoDischarged ? 'Who Discharged (Active)' : 'Who Discharged (Attribution)',
+      href: '/who-discharged',
+      Icon: ArrowRight,
+    },
+    {
+      label: isTracker ? 'Live AIS Tracker (Active)' : 'Live AIS Tracker',
+      href: '/tracker',
+      Icon: ArrowUpRight,
+    },
+  ]
+
+  const statusText = health?.status === 'ok'
+    ? health.model_exists
+      ? 'API Online · ML Ready'
+      : 'API Online'
+    : 'Sentinel-1 Online'
 
   return (
     <header className="sticky top-0 z-[100] h-20 border-b-2 border-stark bg-cream">
@@ -67,8 +92,15 @@ export function Nav() {
         </a>
 
         <div className="flex items-center gap-3 sm:gap-4">
-          <span className="hidden items-center gap-2 border-2 border-stark bg-white px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-darknavy shadow-brut md:flex">
-            <LiveDot /> Sentinel-1 Online
+          <span
+            title={
+              health
+                ? `FastAPI connected · AIS DB: ${health.ais_db_exists ? 'Yes' : 'No'} · XGBoost Model: ${health.model_exists ? 'Loaded' : 'Missing'}`
+                : 'Start api_server.py on port 8000 for live SAR/ML analysis'
+            }
+            className="hidden items-center gap-2 border-2 border-stark bg-white px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-darknavy shadow-brut md:flex"
+          >
+            <LiveDot color={health?.status === 'ok' ? '#10B981' : '#00A8E8'} /> {statusText}
           </span>
           <div ref={ref} className="relative">
             <button
@@ -91,7 +123,7 @@ export function Nav() {
                     href={href}
                     onClick={(e) => {
                       setOpen(false)
-                      if (href === '/' || href.startsWith('/tracker')) {
+                      if (href === '/' || href.startsWith('/tracker') || href.startsWith('/who-discharged') || href.startsWith('/sar-lab')) {
                         e.preventDefault()
                         navigate(href)
                       } else if (href.startsWith('/#')) {

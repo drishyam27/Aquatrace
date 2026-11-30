@@ -37,6 +37,17 @@ react(),
       port: parseInt(process.env.PORT || '8443'),
       strictPort: true,
       allowedHosts: true,
+      proxy: {
+        '/api/v1': {
+          target: process.env.VITE_FASTAPI_ORIGIN || 'http://localhost:8000',
+          changeOrigin: true,
+        },
+        '^/live(/|$)': {
+          target: process.env.SHIPTRACK_DEV_ORIGIN || 'http://localhost:3001',
+          changeOrigin: true,
+          ws: true,
+        },
+      },
       // Tool files are separate from application source and must not trigger preview updates.
       watch: {
         ignored: ['**/.figma/**'],

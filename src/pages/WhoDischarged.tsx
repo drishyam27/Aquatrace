@@ -1,43 +1,36 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import {
-  AlertOctagon,
   AlertTriangle,
   ArrowLeft,
-  ArrowRight,
-  CheckCircle2,
-  Clock,
-  Compass,
   Download,
-  ExternalLink,
-  Eye,
   FileCheck,
   FileText,
-  Filter,
-  Navigation,
+  Loader2,
+  Play,
+  RotateCcw,
   Scale,
   Search,
   ShieldAlert,
   Ship,
-  SlidersHorizontal,
   Waves,
-  Wind,
   X,
 } from 'lucide-react'
 import { Nav } from '../components/Nav'
 import { Footer } from '../components/Footer'
 import { DossierModal } from '../components/DossierModal'
 import { Container, LiveDot, Badge, MonoLabel, type Level } from '../components/ui'
-import { vessels, levelWord, type Vessel } from '../data'
+import { vessels as demoVessels, levelWord, type Vessel } from '../data'
+import { analyzeROI, mapCandidateToVessel, type AnalyzeResponse } from '../api'
 import { navigate } from '../router'
 
 const cols = [
   'Rank',
   'Vessel / Flag',
   'IMO / MMSI',
-  'Ship Type & Ballast',
-  'Proximity (CPA)',
-  'Transit Time (TCPA)',
-  'Drift Match',
+  'Ship Type & Status',
+  'Proximity (CPA / d_M)',
+  'Transit Time',
+  'Drift / SHAP',
   'Attribution Confidence',
   'Legal Dossier',
 ]
@@ -48,21 +41,70 @@ export default function WhoDischarged() {
   const [selectedVessel, setSelectedVessel] = useState<Vessel | null>(null)
   const [activeTab, setActiveTab] = useState<'matrix' | 'physics' | 'legal'>('matrix')
 
+  // Live FastAPI ROI analysis state
+  const [lat, setLat] = useState('14.30')
+  const [lon, setLon] = useState('42.18')
+  const [startDate, setStartDate] = useState('')
+  const [endDate, setEndDate] = useState('')
+  const [aisCsv, setAisCsv] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [liveResult, setLiveResult] = useState<AnalyzeResponse | null>(null)
+
+  const activeVessels = useMemo<Vessel[]>(() => {
+    if (!liveResult) return demoVessels
+    if (!liveResult.is_oil_slick || !liveResult.candidates?.length) return []
+    const dischargeTime = liveResult.hindcast?.probable_discharge_time
+    return liveResult.candidates.map((c, i) => mapCandidateToVessel(c, i, dischargeTime))
+  }, [liveResult])
+
   const filteredRows = useMemo(() => {
     const s = q.trim().toLowerCase()
-    return vessels.filter(
+    return activeVessels.filter(
       (v) =>
         (filterLevel === 'all' || v.level === filterLevel) &&
         (!s ||
           v.name.toLowerCase().includes(s) ||
-          v.imo.includes(s) ||
+          v.imo.toLowerCase().includes(s) ||
           v.mmsi.includes(s) ||
           v.flag.toLowerCase().includes(s) ||
           v.type.toLowerCase().includes(s)),
     )
-  }, [q, filterLevel])
+  }, [q, filterLevel, activeVessels])
 
-  const topSuspect = vessels[0] // MV SEAMARINER (94%)
+  const topSuspect = activeVessels[0] ?? demoVessels[0]
+  const isLive = liveResult !== null
+  const sarAreaKm2 = liveResult?.sar_detection?.area_km2
+  const dischargeTime = liveResult?.hindcast?.probable_discharge_time
+  const spillAgeHrs = liveResult?.spill_age?.estimated_age_hours
+  const centroid = liveResult?.sar_detection?.centroid
+
+  const handleAnalyze = async (e: FormEvent) => {
+    e.preventDefault()
+    setError(null)
+    const parsedLat = Number(lat)
+    const parsedLon = Number(lon)
+    if (Number.isNaN(parsedLat) || Number.isNaN(parsedLon)) {
+      setError('Enter valid numeric latitude and longitude coordinates.')
+      return
+    }
+
+    setLoading(true)
+    try {
+      const res = await analyzeROI({
+        lat: parsedLat,
+        lon: parsedLon,
+        start_date: startDate || undefined,
+        end_date: endDate || undefined,
+        ais_csv: aisCsv.trim() || undefined,
+      })
+      setLiveResult(res)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to connect to FastAPI backend on port 8000.')
+    } finally {
+      setLoading(false)
+    }
+  }
 
   return (
     <div className="min-h-screen bg-cream font-sans text-stark flex flex-col">
@@ -82,17 +124,22 @@ export default function WhoDischarged() {
             <div className="h-5 w-0.5 bg-stark/20 hidden sm:block" />
             <div className="flex items-center gap-2">
               <span className="font-mono text-[11px] font-bold uppercase text-darknavy">
-                INVESTIGATION CASE #1734A
+                {isLive ? 'LIVE SAR + AIS PIPELINE' : 'INVESTIGATION CASE #1734A (DEMO)'}
               </span>
-              <span className="border border-stark bg-crimson px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-white">
-                MARPOL Annex I Violation
+              <span className={`border border-stark px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-white ${isLive ? 'bg-[#059669]' : 'bg-crimson'}`}>
+                {isLive ? 'FastAPI Connected' : 'MARPOL Annex I Violation'}
               </span>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
             <span className="flex items-center gap-2 border-2 border-stark bg-cream px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.04em] text-darknavy shadow-brut">
-              <LiveDot color="#EF4444" size={8} /> Attributed Suspect Identified
+              <LiveDot color={isLive && !liveResult.is_oil_slick ? '#10B981' : '#EF4444'} size={8} />
+              {isLive
+                ? liveResult.is_oil_slick
+                  ? `${activeVessels.length} Candidate${activeVessels.length === 1 ? '' : 's'} Ranked`
+                  : 'No Oil Slick Confirmed'
+                : 'Attributed Suspect Identified'}
             </span>
             <button
               type="button"
@@ -107,7 +154,101 @@ export default function WhoDischarged() {
 
       <main className="flex-1 py-8">
         <Container className="space-y-8">
-          
+          {/* Live FastAPI Pipeline Trigger Bar */}
+          <section className="card-3d bg-white p-4 sm:p-5">
+            <form onSubmit={handleAnalyze} className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-darknavy">
+                  <span className="bg-darknavy px-2 py-0.5 text-skyblue">POST /api/v1/analyze</span>
+                  <span>Run Live CDSE Sentinel-1 → Neeraksh → Drift → XGBoost + TreeSHAP</span>
+                </div>
+                {isLive && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLiveResult(null)
+                      setError(null)
+                    }}
+                    className="flex items-center gap-1 font-mono text-[11px] font-bold uppercase text-slate hover:text-stark"
+                  >
+                    <RotateCcw size={12} /> Reset to Demo
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
+                <label className="block">
+                  <span className="font-mono text-[10px] font-bold uppercase text-slate">Lat</span>
+                  <input
+                    value={lat}
+                    onChange={(e) => setLat(e.target.value)}
+                    placeholder="14.30"
+                    className="mt-1 w-full border-2 border-stark bg-cream px-2.5 py-1.5 font-mono text-[12px] text-stark focus:bg-white focus:outline-none"
+                  />
+                </label>
+                <label className="block">
+                  <span className="font-mono text-[10px] font-bold uppercase text-slate">Lon</span>
+                  <input
+                    value={lon}
+                    onChange={(e) => setLon(e.target.value)}
+                    placeholder="42.18"
+                    className="mt-1 w-full border-2 border-stark bg-cream px-2.5 py-1.5 font-mono text-[12px] text-stark focus:bg-white focus:outline-none"
+                  />
+                </label>
+                <label className="block">
+                  <span className="font-mono text-[10px] font-bold uppercase text-slate">Start (Optional)</span>
+                  <input
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className="mt-1 w-full border-2 border-stark bg-cream px-2 py-1.5 font-mono text-[12px] text-stark focus:bg-white focus:outline-none"
+                  />
+                </label>
+                <label className="block">
+                  <span className="font-mono text-[10px] font-bold uppercase text-slate">End (Optional)</span>
+                  <input
+                    type="date"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="mt-1 w-full border-2 border-stark bg-cream px-2 py-1.5 font-mono text-[12px] text-stark focus:bg-white focus:outline-none"
+                  />
+                </label>
+                <label className="block">
+                  <span className="font-mono text-[10px] font-bold uppercase text-slate">AIS CSV (Optional)</span>
+                  <input
+                    value={aisCsv}
+                    onChange={(e) => setAisCsv(e.target.value)}
+                    placeholder="data/ais.csv"
+                    className="mt-1 w-full border-2 border-stark bg-cream px-2.5 py-1.5 font-mono text-[12px] text-stark focus:bg-white focus:outline-none"
+                  />
+                </label>
+                <div className="flex items-end">
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="btn-brut flex w-full items-center justify-center gap-1.5 bg-skyblue px-3 py-2 font-mono text-[11px] font-bold uppercase text-stark disabled:opacity-60"
+                  >
+                    {loading ? <Loader2 size={14} className="animate-spin" /> : <Play size={13} />}
+                    {loading ? 'Analyzing…' : 'Run Analysis'}
+                  </button>
+                </div>
+              </div>
+
+              {error && (
+                <div className="flex items-center gap-2 border-2 border-stark bg-crimson/10 px-3 py-2 font-mono text-[12px] text-crimson">
+                  <AlertTriangle size={15} className="shrink-0" />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              {liveResult && !liveResult.is_oil_slick && (
+                <div className="border-2 border-stark bg-[#10B981]/15 px-3 py-2 font-mono text-[12px] text-darknavy">
+                  <b>Neeraksh U-Net Result:</b> {liveResult.message || 'No oil slick confirmed in the requested ROI.'}
+                </div>
+              )}
+            </form>
+          </section>
+
           {/* Hero Section */}
           <section className="card-3d bg-white p-6 sm:p-8">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-stark pb-4">
@@ -116,7 +257,7 @@ export default function WhoDischarged() {
                 <span>— Spatio-Temporal Trajectory Back-Projection</span>
               </div>
               <span className="font-mono text-[12px] font-bold text-slate">
-                Acquisition: 28 Nov 2026 · 04:32 UTC
+                Acquisition: {liveResult?.sar_metadata?.acquisition_time || '28 Nov 2026 · 04:32 UTC'}
               </span>
             </div>
 
@@ -129,11 +270,25 @@ export default function WhoDischarged() {
                   By matching Sentinel-1 Synthetic Aperture Radar (SAR) slick morphology against AIS trajectory interpolation,
                   AquaTrace calculates the precise discharge origin point and ranks vessels that transited the corridor.
                 </p>
-                
+
                 <div className="mt-4 flex flex-wrap gap-2 font-mono text-[11px] font-bold text-darknavy">
-                  <span className="border border-stark bg-cream px-2.5 py-1">📍 Sector: Red Sea (14.3° N, 42.1° E)</span>
-                  <span className="border border-stark bg-cream px-2.5 py-1">🛰️ Sentinel-1A C-band SAR</span>
-                  <span className="border border-stark bg-cream px-2.5 py-1">🌊 Estimated Release: ~42,000 Liters</span>
+                  <span className="border border-stark bg-cream px-2.5 py-1">
+                    📍 Sector:{' '}
+                    {centroid
+                      ? `${centroid.lat.toFixed(3)}° N, ${centroid.lon.toFixed(3)}° E`
+                      : 'Red Sea (14.3° N, 42.1° E)'}
+                  </span>
+                  <span className="border border-stark bg-cream px-2.5 py-1">
+                    🛰️ {String(liveResult?.sar_metadata?.platform || 'Sentinel-1A C-band SAR')}
+                  </span>
+                  <span className="border border-stark bg-cream px-2.5 py-1">
+                    🌊 Slick Area: {sarAreaKm2 != null ? `${sarAreaKm2.toFixed(2)} km²` : '14.5 km² (~42,000 L)'}
+                  </span>
+                  {spillAgeHrs != null && (
+                    <span className="border border-stark bg-cream px-2.5 py-1">
+                      ⏱️ Est. Spill Age: {spillAgeHrs.toFixed(1)} hrs
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -142,7 +297,7 @@ export default function WhoDischarged() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <MonoLabel>Primary Suspect Identified</MonoLabel>
                   <span className="border-2 border-stark bg-crimson px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-white">
-                    94% Match Probability
+                    {topSuspect.confidence}% Match Probability
                   </span>
                 </div>
                 <div className="mt-2 font-display text-[24px] sm:text-[26px] font-extrabold tracking-tight text-stark">
@@ -154,7 +309,7 @@ export default function WhoDischarged() {
 
                 <div className="mt-4 grid grid-cols-2 gap-2 border-t-2 border-stark pt-3 font-mono text-[11px]">
                   <div>
-                    <span className="text-slate/70 block text-[10px]">CPA TO ORIGIN</span>
+                    <span className="text-slate/70 block text-[10px]">CPA / ORIGIN d_M</span>
                     <b className="text-crimson text-[13px]">{topSuspect.cpa}</b>
                   </div>
                   <div>
@@ -166,7 +321,7 @@ export default function WhoDischarged() {
                     <b className="text-skyblue text-[13px]">{topSuspect.windAlignment}%</b>
                   </div>
                   <div>
-                    <span className="text-slate/70 block text-[10px]">BALLAST STATE</span>
+                    <span className="text-slate/70 block text-[10px]">STATUS</span>
                     <b className="text-stark text-[11px]">{topSuspect.ballastStatus}</b>
                   </div>
                 </div>
@@ -222,7 +377,9 @@ export default function WhoDischarged() {
                     Correlated Vessel Attribution Rankings
                   </h2>
                   <p className="mt-1 font-mono text-[12px] text-slate">
-                    All vessels transiting within 15 NM of the discharge polygon during the 2-hour back-projection window.
+                    {isLive
+                      ? 'Live XGBoost + TreeSHAP vessel scores from the Dąbrowska back-projected origin window.'
+                      : 'All vessels transiting within 15 NM of the discharge polygon during the 2-hour back-projection window.'}
                   </p>
                 </div>
 
@@ -232,7 +389,7 @@ export default function WhoDischarged() {
                     <input
                       value={q}
                       onChange={(e) => setQ(e.target.value)}
-                      placeholder="Search Vessel, IMO, Flag..."
+                      placeholder="Search Vessel, IMO, MMSI..."
                       className="bg-transparent font-mono text-[12px] text-stark outline-none placeholder:text-slate/60 w-full"
                     />
                     {q && (
@@ -265,7 +422,7 @@ export default function WhoDischarged() {
                   const isTop = v.rank === '#01'
                   return (
                     <div
-                      key={v.imo}
+                      key={`${v.mmsi}-${v.rank}`}
                       onClick={() => setSelectedVessel(v)}
                       className={`border-2 border-stark p-4 shadow-brut active:translate-y-0.5 transition-transform cursor-pointer ${
                         isTop ? 'bg-crimson/5' : 'bg-cream'
@@ -278,10 +435,10 @@ export default function WhoDischarged() {
                             <b className="font-display text-[16px] text-darknavy">{v.name}</b>
                           </div>
                           <div className="mt-0.5 font-mono text-[11px] text-slate">
-                            {v.flag} · IMO {v.imo}
+                            {v.flag} · MMSI {v.mmsi}
                           </div>
                         </div>
-                        <Badge level={v.level}>{v.confidence}% {levelWord[v.level]}</Badge>
+                        <Badge level={v.level}>{v.confidence}% {v.status ?? levelWord[v.level]}</Badge>
                       </div>
 
                       <div className="mt-2 h-2 w-full border border-stark bg-white">
@@ -300,14 +457,14 @@ export default function WhoDischarged() {
                         </div>
                         <div>
                           <span className="text-slate/70 block text-[9px]">PROXIMITY (CPA)</span>
-                          <span className="text-darknavy font-bold">{v.cpa} @ {v.tcpa}</span>
+                          <span className="text-darknavy font-bold">{v.cpa}</span>
                         </div>
                         <div>
-                          <span className="text-slate/70 block text-[9px]">DRIFT ALIGNMENT</span>
-                          <span className="text-skyblue font-bold">{v.windAlignment}%</span>
+                          <span className="text-slate/70 block text-[9px]">TRANSIT TIME</span>
+                          <span className="text-skyblue font-bold">{v.tcpa}</span>
                         </div>
                         <div>
-                          <span className="text-slate/70 block text-[9px]">BALLAST</span>
+                          <span className="text-slate/70 block text-[9px]">STATUS</span>
                           <span className="text-stark">{v.ballastStatus}</span>
                         </div>
                       </div>
@@ -329,7 +486,7 @@ export default function WhoDischarged() {
                 })}
                 {filteredRows.length === 0 && (
                   <div className="border-2 border-stark bg-cream p-6 text-center font-mono text-[12px] text-slate">
-                    No correlated vessels match “{q}”
+                    {q ? `No correlated vessels match “${q}”` : 'No candidate vessels found in the backtracked origin window.'}
                   </div>
                 )}
               </div>
@@ -354,7 +511,7 @@ export default function WhoDischarged() {
                       const isTop = v.rank === '#01'
                       return (
                         <tr
-                          key={v.imo}
+                          key={`${v.mmsi}-${v.rank}`}
                           className={`border-2 border-stark transition-colors ${
                             isTop ? 'bg-crimson/5 hover:bg-crimson/10 font-medium' : 'hover:bg-cream'
                           }`}
@@ -379,12 +536,28 @@ export default function WhoDischarged() {
                           <td className="px-3 py-3.5 whitespace-nowrap tabular-nums text-stark">
                             {v.tcpa}
                           </td>
-                          <td className="px-3 py-3.5 whitespace-nowrap tabular-nums font-bold text-skyblue">
-                            {v.windAlignment}%
+                          <td className="px-3 py-3.5 tabular-nums">
+                            {v.shapReasons && v.shapReasons.length > 0 ? (
+                              <div className="max-w-[210px] space-y-1 text-[10px]">
+                                {v.shapReasons.slice(0, 2).map((r) => (
+                                  <div key={r.feature} className="flex items-center justify-between gap-2">
+                                    <span className="truncate text-stark" title={r.explanation}>
+                                      {r.explanation}
+                                    </span>
+                                    <span className={`font-bold ${r.shap_contrib >= 0 ? 'text-crimson' : 'text-[#059669]'}`}>
+                                      {r.shap_contrib >= 0 ? '+' : ''}
+                                      {r.shap_contrib.toFixed(2)}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <span className="font-bold text-skyblue">{v.windAlignment}%</span>
+                            )}
                           </td>
                           <td className="px-3 py-3.5 whitespace-nowrap">
                             <div className="flex items-center gap-2">
-                              <Badge level={v.level}>{v.confidence}% {levelWord[v.level]}</Badge>
+                              <Badge level={v.level}>{v.confidence}% {v.status ?? levelWord[v.level]}</Badge>
                               <div className="w-16 h-2 border border-stark bg-cream hidden sm:block">
                                 <div
                                   className={`h-full ${
@@ -413,7 +586,7 @@ export default function WhoDischarged() {
                     {filteredRows.length === 0 && (
                       <tr>
                         <td colSpan={cols.length} className="px-4 py-8 text-center font-mono text-slate">
-                          No correlated vessels match “{q}”
+                          {q ? `No correlated vessels match “${q}”` : 'No candidate vessels found in the backtracked origin window.'}
                         </td>
                       </tr>
                     )}
@@ -433,39 +606,51 @@ export default function WhoDischarged() {
                       Plume Drift Back-Projection Timeline
                     </h3>
                     <span className="border border-stark bg-darknavy px-2 py-0.5 font-mono text-[10px] font-bold text-skyblue">
-                      Eulerian Drift Model
+                      Dąbrowska Semi-Markov Model
                     </span>
                   </div>
 
                   <div className="mt-5 space-y-4 font-mono text-[12px]">
                     <div className="border-l-4 border-l-crimson bg-cream p-3 shadow-sm">
                       <div className="flex justify-between items-center text-stark font-bold">
-                        <span>03:45 UTC — DISCHARGE ORIGIN TIMESTAMPE</span>
-                        <span className="text-crimson">T - 47 MIN</span>
+                        <span>{dischargeTime || '03:45 UTC'} — DISCHARGE ORIGIN TIMESTAMP</span>
+                        <span className="text-crimson">
+                          {spillAgeHrs != null ? `T - ${spillAgeHrs.toFixed(1)} HRS` : 'T - 47 MIN'}
+                        </span>
                       </div>
                       <p className="mt-1 font-sans text-slate text-[13px]">
-                        Hydrodynamic back-projection of wind and surface currents indicates the tail of the slick plume was released at <b>14.32° N, 42.14° E</b>. 
-                        <b> MV SEAMARINER</b> was transiting directly over this coordinate with heading 145°.
+                        Hydrodynamic back-projection of wind and surface currents places the discharge origin at{' '}
+                        <b>
+                          {liveResult?.hindcast?.origin_ellipse?.center_lat != null
+                            ? `${liveResult.hindcast.origin_ellipse.center_lat.toFixed(3)}° N, ${liveResult.hindcast.origin_ellipse.center_lon?.toFixed(3)}° E`
+                            : '14.32° N, 42.14° E'}
+                        </b>
+                        . <b>{topSuspect.name}</b> is the highest-ranked vessel in the origin corridor.
                       </p>
                     </div>
 
                     <div className="border-l-4 border-l-amber bg-cream p-3 shadow-sm">
                       <div className="flex justify-between items-center text-stark font-bold">
-                        <span>04:10 UTC — SECONDARY PASSAGE</span>
-                        <span className="text-amber">T - 22 MIN</span>
+                        <span>AIS CORRIDOR SEARCH WINDOW</span>
+                        <span className="text-amber">
+                          {liveResult?.hindcast?.ais_search_window?.radius_km != null
+                            ? `R = ${liveResult.hindcast.ais_search_window.radius_km.toFixed(1)} KM`
+                            : '15 NM RADIUS'}
+                        </span>
                       </div>
                       <p className="mt-1 font-sans text-slate text-[13px]">
-                        <b>MT ORION PACIFIC</b> transited 3.8 Nautical Miles north of the active slick. Trajectory heading (160°) diverged from slick major axis by 54°.
+                        SQLite / CSV AIS tracks intersecting the 95% confidence origin ellipse are extracted and scored across 12 kinematic &amp; hydrodynamic features.
                       </p>
                     </div>
 
                     <div className="border-l-4 border-l-[#059669] bg-cream p-3 shadow-sm">
                       <div className="flex justify-between items-center text-stark font-bold">
-                        <span>04:32 UTC — SENTINEL-1A SAR ACQUISITION</span>
+                        <span>{liveResult?.sar_metadata?.acquisition_time || '04:32 UTC'} — SENTINEL-1 SAR ACQUISITION</span>
                         <span className="text-[#059669]">ACQUISITION PASS</span>
                       </div>
                       <p className="mt-1 font-sans text-slate text-[13px]">
-                        Satellite radar sweeps the southern Red Sea corridor. Backscatter dampening of -8.2 dB confirms fresh mineral oil surface film covering 14.5 sq. km.
+                        Neeraksh U-Net verified mineral oil surface film covering{' '}
+                        <b>{sarAreaKm2 != null ? `${sarAreaKm2.toFixed(2)} sq. km` : '14.5 sq. km'}</b>.
                       </p>
                     </div>
                   </div>
@@ -479,7 +664,7 @@ export default function WhoDischarged() {
                     <div className="border border-stark p-3 bg-cream">
                       <span className="text-slate/70 block text-[10px] uppercase font-bold">Surface Current Vector</span>
                       <b className="text-stark text-[14px]">1.8 kts @ 142° SE</b>
-                      <p className="mt-1 text-[11px] text-slate">Red Sea basin southward outflow</p>
+                      <p className="mt-1 text-[11px] text-slate">Open-Meteo Marine calibration</p>
                     </div>
                     <div className="border border-stark p-3 bg-cream">
                       <span className="text-slate/70 block text-[10px] uppercase font-bold">Wind Drift Forcing</span>
@@ -487,8 +672,10 @@ export default function WhoDischarged() {
                       <p className="mt-1 text-[11px] text-slate">Leeway coefficient: 3.2%</p>
                     </div>
                     <div className="border border-stark p-3 bg-cream">
-                      <span className="text-slate/70 block text-[10px] uppercase font-bold">Significant Wave Height</span>
-                      <b className="text-stark text-[14px]">1.2 meters (Sea State 3)</b>
+                      <span className="text-slate/70 block text-[10px] uppercase font-bold">Hydro-Meteorological State</span>
+                      <b className="text-stark text-[14px]">
+                        Sea State {liveResult?.hindcast?.origin_ellipse?.sea_state_k ?? 3}
+                      </b>
                       <p className="mt-1 text-[11px] text-slate">Optimal SAR slick detection window</p>
                     </div>
                   </div>
@@ -520,7 +707,7 @@ export default function WhoDischarged() {
                     <ShieldAlert size={18} className="text-crimson" /> Regulation 15 Breach
                   </div>
                   <p className="mt-2 font-sans text-[13px] text-slate leading-[1.6]">
-                    Discharge of oil or oily mixtures into the sea from any oil tanker within 50 nautical miles from land is strictly prohibited. Observed slick volume (~42 m³) exceeds permissible effluent limits.
+                    Discharge of oil or oily mixtures into the sea from any oil tanker within 50 nautical miles from land is strictly prohibited. Observed slick extent exceeds permissible effluent limits.
                   </p>
                 </div>
 
@@ -529,7 +716,7 @@ export default function WhoDischarged() {
                     <Scale size={18} className="text-skyblue" /> Coastal State Jurisdiction
                   </div>
                   <p className="mt-2 font-sans text-[13px] text-slate leading-[1.6]">
-                    Incident occurred in the southern Red Sea transit corridor within littoral Exclusive Economic Zones (EEZ). Evidence dossier formatted for submission to regional port state control inspectors.
+                    Evidence dossier formatted for submission to regional port state control inspectors with calibrated SAR detection geometry and AIS trajectory logs.
                   </p>
                 </div>
 
@@ -538,7 +725,7 @@ export default function WhoDischarged() {
                     <FileCheck size={18} className="text-[#059669]" /> Flag State Notification
                   </div>
                   <p className="mt-2 font-sans text-[13px] text-slate leading-[1.6]">
-                    Primary target <b>MV SEAMARINER</b> flies the flag of Liberia (IMO 9876543). Certified SAR attribution logs and AIS telemetry ready for transmission to the Liberian Maritime Authority.
+                    Primary target <b>{topSuspect.name}</b> (MMSI {topSuspect.mmsi}). Certified SAR attribution logs and TreeSHAP forensic evidence ready for export.
                   </p>
                 </div>
               </div>
@@ -546,10 +733,10 @@ export default function WhoDischarged() {
               <div className="border-2 border-stark bg-darknavy p-5 text-cream flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <div className="font-display text-[18px] font-bold text-white">
-                    Official Evidentiary Audit Package #1734A
+                    Official Evidentiary Audit Package
                   </div>
                   <p className="mt-1 font-mono text-[12px] text-cream/70">
-                    Includes Sentinel-1A calibrated Geotiff radar scenes, spatio-temporal back-projection charts, and AIS forensic logbook.
+                    Includes Sentinel-1 calibrated radar metadata, spatio-temporal back-projection outputs, and XGBoost + TreeSHAP vessel scores.
                   </p>
                 </div>
                 <button
@@ -562,7 +749,6 @@ export default function WhoDischarged() {
               </div>
             </section>
           )}
-
         </Container>
       </main>
 
@@ -570,7 +756,13 @@ export default function WhoDischarged() {
 
       {/* Legal Dossier Modal */}
       {selectedVessel && (
-        <DossierModal vessel={selectedVessel} onClose={() => setSelectedVessel(null)} />
+        <DossierModal
+          vessel={selectedVessel}
+          onClose={() => setSelectedVessel(null)}
+          sarAreaKm2={sarAreaKm2}
+          dischargeTime={dischargeTime}
+          isLive={isLive}
+        />
       )}
     </div>
   )

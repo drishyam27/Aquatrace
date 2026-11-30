@@ -1,5 +1,12 @@
 import type { Level } from './components/ui'
 
+export type ShapReason = {
+  feature: string
+  value: number
+  shap_contrib: number
+  explanation: string
+}
+
 export type Vessel = {
   rank: string
   name: string
@@ -20,6 +27,11 @@ export type Vessel = {
   builtYear?: number
   destination?: string
   owner?: string
+  // Live FastAPI XGBoost + TreeSHAP attribution fields
+  status?: 'SUSPECT' | 'CLEARED'
+  mahalanobisOrigin?: number
+  slickDistKm?: number
+  shapReasons?: ShapReason[]
 }
 
 export const vessels: Vessel[] = [
