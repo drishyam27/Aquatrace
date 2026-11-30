@@ -73,9 +73,12 @@ export function ShipScene() {
 
     const resize = () => {
       const { clientWidth: w, clientHeight: h } = el
+      if (!w || !h) return
       renderer.setSize(w, h)
-      camera.aspect = w / h
-      const len = w / h < 1.1 ? 19 : 14.5
+      const aspect = w / h
+      camera.aspect = aspect
+      const len = aspect < 1.6 ? 14.5 * Math.min(1.75, 1.6 / Math.max(aspect, 0.7)) : 14.5
+      controls.target.set(aspect < 1.45 ? -0.15 : -0.6, 0.55, 0)
       camera.position.sub(controls.target).setLength(len).add(controls.target)
       camera.updateProjectionMatrix()
     }

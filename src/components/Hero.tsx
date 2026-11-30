@@ -51,15 +51,14 @@ export function Hero() {
   return (
     <section
       id="top"
-      className="relative overflow-hidden border-b-2 border-stark bg-cream pt-12 pb-9"
-      style={{ perspective: '1200px' }}
+      className="relative overflow-hidden border-b-2 border-stark bg-cream pt-8 pb-9 sm:pt-12 lg:[perspective:1200px]"
       onMouseMove={onMove}
       onMouseLeave={onLeave}
     >
       <div
         ref={tiltRef}
+        className="lg:[transform-style:preserve-3d]"
         style={{
-          transformStyle: 'preserve-3d',
           transform: 'rotateX(0deg) rotateY(0deg)',
           transition: 'transform 500ms cubic-bezier(0.2,0.8,0.2,1)',
         }}
@@ -114,13 +113,13 @@ export function Hero() {
             combined with spatio-temporal AIS trajectory tracking to surface ranked investigation candidates for review.
           </p>
           </div>
-          <div className="h-auto lg:min-h-[400px]" style={{ transform: 'translateZ(20px)' }}>
+          <div className="h-auto lg:min-h-[400px] lg:[transform:translateZ(20px)]">
             <ShipScene />
           </div>
           </div>
 
           {/* Foreground: Z +40 */}
-          <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4" style={{ transform: 'translateZ(40px)', transformStyle: 'preserve-3d' }}>
+          <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:[transform:translateZ(40px)] lg:[transform-style:preserve-3d]">
             <Kpi label="Active Slick Plumes" value="07" valueColor="#111111" sub="↑ 2 new in Red Sea" subClass="font-bold text-[#059669]" />
             <Kpi label="Monitored Area" value="1,450" unit="km²" valueColor="#0F2537" sub="24/7 Radar Surveillance" subClass="text-[#4B5563]" />
             <Kpi label="Correlated Vessels" value="32+" valueColor="#00A8E8" sub="AIS Trajectory Matched" subClass="text-[#4B5563]" />
