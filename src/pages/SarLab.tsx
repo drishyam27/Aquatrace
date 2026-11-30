@@ -11,7 +11,6 @@ import {
   Upload,
 } from 'lucide-react'
 import { Nav } from '../components/Nav'
-import { Footer } from '../components/Footer'
 import { Container } from '../components/ui'
 import { downloadForensicPdf, inspectSarImage, type InspectImageResponse } from '../api'
 import { navigate } from '../router'
@@ -302,7 +301,6 @@ export default function SarLab() {
           )}
         </Container>
       </main>
-      <Footer />
     </div>
   )
 }

@@ -6,7 +6,6 @@ import { OceanMap } from './components/OceanMap'
 import { AlertStream, CandidateCard } from './components/Intel'
 import { Matrix } from './components/Matrix'
 import { Reports } from './components/Reports'
-import { Footer } from './components/Footer'
 import { DossierModal } from './components/DossierModal'
 import { Pipeline } from './components/Pipeline'
 import { SeaState } from './components/SeaState'
@@ -54,7 +53,7 @@ function Dashboard() {
       <main>
         <Hero />
         <Ticker />
-        <Container className="pt-8">
+        <Container className="pt-8 pb-12">
           <Pipeline />
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             <div className="lg:col-span-2">
@@ -70,7 +69,6 @@ function Dashboard() {
           <Reports />
         </Container>
       </main>
-      <Footer />
       {dossier && <DossierModal vessel={dossier} onClose={close} />}
     </div>
   )

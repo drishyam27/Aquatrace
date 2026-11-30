@@ -16,7 +16,6 @@ import {
   X,
 } from 'lucide-react'
 import { Nav } from '../components/Nav'
-import { Footer } from '../components/Footer'
 import { DossierModal } from '../components/DossierModal'
 import { Container, LiveDot, Badge, MonoLabel, type Level } from '../components/ui'
 import { vessels as demoVessels, levelWord, type Vessel } from '../data'
@@ -751,8 +750,6 @@ export default function WhoDischarged() {
           )}
         </Container>
       </main>
-
-      <Footer />
 
       {/* Legal Dossier Modal */}
       {selectedVessel && (
