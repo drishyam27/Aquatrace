@@ -12,6 +12,24 @@ AquaTrace detects marine oil slicks from **Sentinel-1 Synthetic Aperture Radar (
 
 ---
 
+## Table of Contents
+
+- [Features](#features)
+- [Tech Stack](#tech-stack)
+  - [Frontend (`package.json`)](#frontend-packagejson)
+  - [Python SAR, Drift & ML Backend (`requirements.txt`)](#python-sar-drift--ml-backend-requirementstxt)
+  - [Live AIS Streaming Server (`live_track_ship/package.json`)](#live-ais-streaming-server-live_track_shippackagejson)
+- [Prerequisites](#prerequisites)
+- [Installation & Setup](#installation--setup)
+- [Usage](#usage)
+  - [Run Services Locally](#run-services-locally)
+  - [Build, Type-Check, Format & Test](#build-type-check-format--test)
+  - [Vercel Deployment (Frontend)](#vercel-deployment-frontend)
+- [Project Structure](#project-structure)
+- [Contributing & License](#contributing--license)
+
+---
+
 ## Features
 
 - **Command Dashboard (`/`)**:
