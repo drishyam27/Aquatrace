@@ -27,6 +27,7 @@
 @layer base {
   html {
     scroll-behavior: auto;
+    overflow-x: hidden;
   }
   body {
     background: var(--color-cream);
@@ -34,6 +35,7 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
+    overflow-x: hidden;
   }
   button,
   a,

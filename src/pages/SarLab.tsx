@@ -79,7 +79,7 @@ export default function SarLab() {
 
       <div className="border-b-2 border-stark bg-white px-4 py-3 shadow-[0_2px_0_#111111]">
         <Container className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => navigate('/')}
@@ -87,7 +87,7 @@ export default function SarLab() {
             >
               <ArrowLeft size={14} /> Dashboard
             </button>
-            <span className="font-mono text-[12px] font-bold uppercase text-darknavy">
+            <span className="font-mono text-[11px] sm:text-[12px] font-bold uppercase text-darknavy">
               SAR Image Lab · 3-Position Forensic PDF &amp; Look-Alike Test
             </span>
           </div>

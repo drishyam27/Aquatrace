@@ -5,8 +5,8 @@ import { MonoLabel } from './ui'
 export function SeaState() {
   const bars = [3, 5, 4, 6, 7, 5, 8, 6, 9, 7, 8, 10]
   return (
-    <section aria-label="Sea state and drift inputs" className="card-3d mt-6 grid grid-cols-2 bg-white md:grid-cols-4">
-      <div className="border-b-2 border-r-2 border-stark p-4 md:border-b-0">
+    <section aria-label="Sea state and drift inputs" className="card-3d mt-6 grid grid-cols-1 bg-white sm:grid-cols-2 md:grid-cols-4">
+      <div className="border-b-2 border-stark p-4 sm:border-r-2 md:border-b-0">
         <MonoLabel className="flex items-center gap-1.5"><Wind size={13} className="text-sand" /> Wind</MonoLabel>
         <div className="mt-2 flex items-center gap-2">
           <span className="font-display text-[28px] font-extrabold leading-none text-stark">14</span>
@@ -30,7 +30,7 @@ export function SeaState() {
           ))}
         </div>
       </div>
-      <div className="border-r-2 border-stark p-4">
+      <div className="border-b-2 border-stark p-4 sm:border-r-2 md:border-b-0">
         <MonoLabel>Sea State</MonoLabel>
         <div className="mt-2 flex items-baseline gap-1.5">
           <span className="font-display text-[28px] font-extrabold leading-none text-stark">3</span>

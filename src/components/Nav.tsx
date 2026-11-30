@@ -115,7 +115,7 @@ export function Nav() {
               <ChevronDown size={15} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
             </button>
             {open && (
-              <div role="menu" className="animate-pop absolute right-0 top-[calc(100%+10px)] z-50 w-60 border-2 border-stark bg-cream shadow-brut-lg">
+              <div role="menu" className="animate-pop absolute right-0 top-[calc(100%+10px)] z-50 w-64 max-w-[calc(100vw-2rem)] border-2 border-stark bg-cream shadow-brut-lg">
                 {items.map(({ label, href, Icon }, i) => (
                   <a
                     key={label}

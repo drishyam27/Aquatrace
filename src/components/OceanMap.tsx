@@ -108,7 +108,7 @@ export function OceanMap() {
         </div>
 
         <div
-          className={`relative overflow-hidden bg-abyss ${full ? 'flex-1' : 'h-[460px]'}`}
+          className={`relative overflow-hidden bg-abyss ${full ? 'flex-1' : 'h-[320px] sm:h-[420px] lg:h-[460px]'}`}
           style={{ perspective: '1000px' }}
           onMouseMove={onMove}
           onMouseLeave={onLeave}

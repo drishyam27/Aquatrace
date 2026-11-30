@@ -22,11 +22,11 @@ export function Matrix({ onDetails }: { onDetails: (v: Vessel) => void }) {
   }, [q, f])
 
   return (
-    <section id="matrix" className="card-3d mt-8 scroll-mt-24 bg-white p-6">
+    <section id="matrix" className="card-3d mt-8 scroll-mt-24 bg-white p-4 sm:p-6">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-display text-[24px] font-bold tracking-[-0.02em] text-stark">Vessel Trajectory Correlation Matrix</h2>
+            <h2 className="font-display text-[20px] sm:text-[24px] font-bold tracking-[-0.02em] text-stark">Vessel Trajectory Correlation Matrix</h2>
             <button
               type="button"
               onClick={() => navigate('/who-discharged')}
@@ -39,7 +39,7 @@ export function Matrix({ onDetails }: { onDetails: (v: Vessel) => void }) {
             Spatio-temporal alignment between oil slick drift models and AIS historical coordinates.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-col sm:flex-row gap-2">
           <label className="flex flex-1 items-center gap-2 border-2 border-stark bg-cream px-3 focus-within:shadow-brut-accent lg:w-72">
             <Search size={14} className="shrink-0 text-stark" />
             <span className="sr-only">Search vessels</span>
@@ -53,7 +53,7 @@ export function Matrix({ onDetails }: { onDetails: (v: Vessel) => void }) {
           <button
             type="button"
             onClick={() => setF((x) => (x + 1) % filters.length)}
-            className="flex items-center gap-2 border-2 border-stark bg-stark px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-cream transition-colors hover:bg-darknavy"
+            className="flex items-center justify-center gap-2 border-2 border-stark bg-stark px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-cream transition-colors hover:bg-darknavy"
             aria-label={`Filter by confidence: ${filters[f]}`}
           >
             <SlidersHorizontal size={15} />
@@ -62,7 +62,64 @@ export function Matrix({ onDetails }: { onDetails: (v: Vessel) => void }) {
         </div>
       </div>
 
-      <div className="mt-5 overflow-x-auto">
+      {/* Mobile Interactive Cards (< md) */}
+      <div className="mt-5 space-y-3 md:hidden">
+        {rows.map((v) => {
+          const active = selected === v.rank
+          return (
+            <div
+              key={v.rank}
+              onClick={() => {
+                setSelected(v.rank)
+                onDetails(v)
+              }}
+              className={`border-2 border-stark p-4 shadow-brut cursor-pointer transition-colors ${
+                active ? 'bg-skyblue/10' : 'bg-cream'
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-[12px] font-bold text-stark">{v.rank}</span>
+                    <b className="font-display text-[16px] text-darknavy">{v.name}</b>
+                  </div>
+                  <div className="mt-0.5 font-mono text-[11px] text-slate">
+                    {v.flag} · IMO {v.imo}
+                  </div>
+                </div>
+                <Badge level={v.level}>{v.confidence}% {levelWord[v.level]}</Badge>
+              </div>
+              <div className="mt-2 h-2 w-full border border-stark bg-white">
+                <div className="h-full bg-stark" style={{ width: `${v.confidence}%` }} />
+              </div>
+              <div className="mt-3 flex items-center justify-between border-t border-stark/20 pt-2 font-mono text-[11px] text-slate">
+                <span>{v.pos}</span>
+                <b className="text-darknavy">{v.speed} kts</b>
+              </div>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setSelected(v.rank)
+                  onDetails(v)
+                }}
+                className={`btn-brut mt-3 w-full py-2 font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-stark ${
+                  v.level === 'high' ? 'bg-skyblue' : 'bg-white'
+                }`}
+              >
+                Details
+              </button>
+            </div>
+          )
+        })}
+        {rows.length === 0 && (
+          <div className="border-2 border-stark bg-cream p-6 text-center font-mono text-[12px] text-[#6B7280]">
+            No correlated vessels match “{q}”.
+          </div>
+        )}
+      </div>
+
+      <div className="mt-5 hidden overflow-x-auto md:block">
         <table className="w-full min-w-[860px] border-collapse font-mono text-[12px] text-slate">
           <thead>
             <tr className="bg-darknavy text-cream">

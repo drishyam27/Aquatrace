@@ -22,6 +22,13 @@ export default function Tracker() {
       >
         <ArrowLeft size={14} strokeWidth={2.5} /> Dashboard
       </button>
+      <button
+        type="button"
+        onClick={() => navigate('/')}
+        className="btn-brut fixed left-2 top-[68px] z-[9999] flex items-center gap-1 bg-white px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-stark md:hidden"
+      >
+        <ArrowLeft size={13} strokeWidth={2.5} /> Dashboard
+      </button>
 
       <iframe
         src="/tracker.html"
