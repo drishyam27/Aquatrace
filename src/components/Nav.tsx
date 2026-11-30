@@ -67,31 +67,31 @@ export function Nav() {
     : 'Sentinel-1 Online'
 
   return (
-    <header className="sticky top-0 z-[100] h-20 border-b-2 border-stark bg-cream">
-      <Container className="flex h-full items-center justify-between gap-4">
+    <header className="sticky top-0 z-[100] h-16 border-b-2 border-stark bg-cream sm:h-20">
+      <Container className="flex h-full items-center justify-between gap-2 sm:gap-4">
         <a
           href="/"
           onClick={(e) => {
             e.preventDefault()
             navigate('/')
           }}
-          className="flex items-center gap-3 transition-transform hover:-translate-y-0.5"
+          className="flex min-w-0 items-center gap-2 transition-transform hover:-translate-y-0.5 sm:gap-3"
         >
-          <span className="flex h-10 w-10 items-center justify-center border-2 border-stark bg-darknavy shadow-brut">
-            <SatelliteDish size={20} className="text-skyblue" />
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-stark bg-darknavy shadow-brut sm:h-10 sm:w-10">
+            <SatelliteDish size={18} className="text-skyblue sm:h-5 sm:w-5" />
           </span>
-          <span className="leading-none">
-            <span className="block font-display text-[24px] font-extrabold uppercase tracking-[-0.02em]">
+          <span className="min-w-0 leading-none">
+            <span className="block truncate font-display text-[19px] font-extrabold uppercase tracking-[-0.02em] sm:text-[24px]">
               <span className="text-stark">Aqua</span>
               <span className="text-skyblue">Trace</span>
             </span>
-            <span className="mt-1 block font-mono text-[10px] font-bold uppercase tracking-[0.06em] text-[#4B5563]">
+            <span className="mt-1 block truncate font-mono text-[9px] font-bold uppercase tracking-[0.06em] text-[#4B5563] sm:text-[10px]">
               SAR + AIS Tracker
             </span>
           </span>
         </a>
 
-        <div className="flex items-center gap-3 sm:gap-4">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-4">
           <span
             title={
               health
@@ -102,13 +102,13 @@ export function Nav() {
           >
             <LiveDot color={health?.status === 'ok' ? '#10B981' : '#00A8E8'} /> {statusText}
           </span>
-          <div ref={ref} className="relative">
+          <div ref={ref} className="relative mr-1 sm:mr-0">
             <button
               type="button"
               aria-haspopup="menu"
               aria-expanded={open}
               onClick={() => setOpen((o) => !o)}
-              className="btn-brut flex items-center gap-2 bg-skyblue px-3 py-2 font-mono text-[12px] font-bold uppercase tracking-[0.06em] text-stark sm:px-4"
+              className="btn-brut flex items-center gap-1.5 bg-skyblue px-2.5 py-2 font-mono text-[12px] font-bold uppercase tracking-[0.06em] text-stark sm:gap-2 sm:px-4"
             >
               <Gauge size={15} />
               <span className="hidden sm:inline">{isTracker ? 'Tracker Menu' : 'Dashboard'}</span>
