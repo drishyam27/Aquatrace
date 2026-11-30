@@ -1,0 +1,19 @@
+# Exclude local standalone files, Python ML/SAR backend, and large datasets from Vercel frontend deployment
+combined file/
+aquatrace_sar/
+aquatrace_ais/
+aquatrace_drift/
+aquatrace_ml/
+live_track_ship/
+frontend/
+frontend_legacy/
+data/
+test_images/
+docs/
+tests/
+api_server.py
+requirements.txt
+start.bat
+node_modules/
+dist/
+.git/
