@@ -114,7 +114,7 @@ export function Hero() {
             combined with spatio-temporal AIS trajectory tracking to surface ranked investigation candidates for review.
           </p>
           </div>
-          <div className="h-[280px] sm:h-[340px] lg:h-auto lg:min-h-[400px]" style={{ transform: 'translateZ(20px)' }}>
+          <div className="h-auto lg:min-h-[400px]" style={{ transform: 'translateZ(20px)' }}>
             <ShipScene />
           </div>
           </div>

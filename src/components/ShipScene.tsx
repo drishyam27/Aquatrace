@@ -145,12 +145,12 @@ export function ShipScene() {
         </span>
         <span className="text-skyblue">3D</span>
       </div>
-      <div className="relative min-h-[300px] flex-1 cursor-grab active:cursor-grabbing">
+      <div className="relative min-h-[240px] sm:min-h-[280px] lg:min-h-[300px] flex-1 cursor-grab active:cursor-grabbing">
         <div ref={mount} className="absolute inset-0" aria-label="Interactive 3D model of crude oil tanker MV SEAMARINER. Drag to orbit." role="img" />
-        <div className="pointer-events-none absolute left-3 top-3 border border-crimson bg-abyss/80 px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.06em] text-crimson">
+        <div className="pointer-events-none absolute left-2 top-2 border border-crimson bg-abyss/80 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.06em] text-crimson sm:left-3 sm:top-3 sm:px-2 sm:py-1 sm:text-[10px]">
           ● Stern manifold discharge
         </div>
-        <div className="pointer-events-none absolute right-3 top-3 border border-skyblue/40 bg-abyss/80 px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.06em] text-cream/80">
+        <div className="pointer-events-none absolute right-2 top-2 border border-skyblue/40 bg-abyss/80 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.06em] text-cream/80 sm:right-3 sm:top-3 sm:px-2 sm:py-1 sm:text-[10px]">
           Drag to orbit
         </div>
       </div>
