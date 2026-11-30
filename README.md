@@ -1,87 +1,168 @@
 # AquaTrace
 
-**Satellite Radar (SAR) + Spatio-Temporal AIS Correlation & Marine Oil Spill Attribution System**
+**Satellite Radar (SAR) + Spatio-Temporal AIS Correlation & Marine Oil Spill Attribution Platform**
 
-AquaTrace is a maritime intelligence web application designed to detect marine oil slicks from Sentinel-1 Synthetic Aperture Radar (SAR) imagery and correlate them with Automatic Identification System (AIS) vessel trajectories to identify and rank suspected polluters.
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](LICENSE)
+[![React 19](https://img.shields.io/badge/React-19-00A8E8?style=for-the-badge&logo=react&logoColor=white)](package.json)
+[![TypeScript 5.7](https://img.shields.io/badge/TypeScript-5.7-0F2537?style=for-the-badge&logo=typescript&logoColor=white)](package.json)
+[![Vite 8](https://img.shields.io/badge/Vite-8-111111?style=for-the-badge&logo=vite&logoColor=white)](vite.config.ts)
+[![FastAPI](https://img.shields.io/badge/FastAPI-Python-10B981?style=for-the-badge&logo=fastapi&logoColor=white)](api_server.py)
 
----
-
-## Key Features & Pages
-
-### 1. Command Dashboard (`/`)
-- **Interactive 3D Hero & Telemetry (`src/components/Hero.tsx`, `src/components/ShipScene.tsx`)**: Real-time Three.js 3D tanker visualization with animated ocean shaders, rotating radar sweeps, and key operational KPIs (Active Slick Plumes, Monitored Area, Correlated Vessels, and Attribution Confidence).
-- **Tactical SAR + AIS Ocean Map (`src/components/OceanMap.tsx`)**: 3D tilted tactical radar plane displaying extruded SAR slick geometry, vessel positions, drift vectors, and toggleable `SAR`, `AIS`, and `DRIFT` layers with fullscreen expansion.
-- **Detection Pipeline & Sea State (`src/components/Pipeline.tsx`, `src/components/SeaState.tsx`, `src/components/Ticker.tsx`)**: Visualizes the multi-stage SAR-to-AIS correlation pipeline alongside live metocean conditions and a scrolling telemetry ticker.
-- **Suspect Intelligence & Alert Stream (`src/components/Intel.tsx`, `src/components/ShipBlueprint.tsx`)**: Highlights the highest-ranked candidate (`MV SEAMARINER` at 94% attribution confidence) with an SVG vessel blueprint and a realtime incident alert stream.
-- **Correlation Matrix & Dossier Modal (`src/components/Matrix.tsx`, `src/components/DossierModal.tsx`, `src/components/Reports.tsx`)**: Searchable and filterable suspect table with instant access to an incident dossier modal containing SAR backscatter metrics, trajectory logs, and exportable compliance reports.
-
-### 2. Who Discharged? — Forensic Attribution Suite (`/who-discharged`)
-A dedicated, mobile-responsive investigation workspace (`src/pages/WhoDischarged.tsx`) built for deep-dive spill attribution:
-- **Primary Suspect Spotlight**: Displays CPA (Closest Point of Approach), transit time (TCPA), plume heading alignment, and ballast status for the top-ranked vessel.
-- **Suspect Trajectory Matrix**: Filterable by confidence level (`All`, `High`, `Med`, `Low`) and searchable by vessel name, IMO, MMSI, flag, or ship type—automatically switching between a full data table on desktop and touch-friendly interactive cards on mobile.
-- **Plume Drift & Hydrodynamic Model**: Back-projection timeline (`03:45 UTC` origin to `04:32 UTC` SAR acquisition) with metocean variables (surface current vector, wind drift forcing, and significant wave height).
-- **MARPOL Compliance & Enforcement**: MARPOL 73/78 Annex I Regulation 15 breach summary, coastal state EEZ jurisdiction audit, and Flag State notification dossier.
-
-### 3. Live AIS Vessel Tracker (`/tracker`)
-A full-screen live vessel tracking interface (`src/pages/Tracker.tsx`, `public/tracker.html`) powered by **MapLibre GL**:
-- **Basemap Switcher**: Supports Esri World Imagery (Satellite), CARTO Positron (Light), and CARTO Dark Matter without requiring API keys.
-- **Real-Time WebSocket Streaming**: Connects to `ws://localhost:3001/ws` for viewport-based live vessel snapshots, directional ship icons color-coded by vessel category, and vessel movement trails.
-- **Search, Filters & Vessel Inspector**: Filter by vessel type (`Cargo`, `Tanker`, `Passenger`, `Fishing`, `Tug`, `Military`, `Pleasure`, `Other`) or minimum speed, toggle vessel labels and trails, and inspect live vessel telemetry across `Overview`, `Voyage`, `Technical`, and `Raw AIS` tabs.
+AquaTrace detects marine oil slicks from **Sentinel-1 Synthetic Aperture Radar (SAR)** imagery, models oil slick drift forward and backward in time using metocean forcing, and correlates **Automatic Identification System (AIS)** vessel trajectories with **XGBoost + TreeSHAP** explainability to rank suspected polluters and generate forensic **MARPOL Annex I** dossiers.
 
 ---
 
-## Architecture
+## Features
 
-### Application & Routing Architecture
-
-AquaTrace is structured as a lightweight React 19 single-page application using a custom `popstate`-based client router (`src/router.ts`) with lazy-loaded route pages (`src/App.tsx`):
-
-```mermaid
-flowchart TD
-    User["User Browser (Desktop / Mobile)"] --> Router["Client Router (src/router.ts)"]
-    Router -->|"/ "| Dashboard["Command Dashboard (src/App.tsx)"]
-    Router -->|"/who-discharged"| Attribution["Who Discharged Suite (src/pages/WhoDischarged.tsx)"]
-    Router -->|"/tracker"| TrackerWrapper["Tracker Wrapper (src/pages/Tracker.tsx)"]
-
-    Dashboard --> Hero3D["Three.js 3D Tanker & Ocean Shader (ShipScene.tsx)"]
-    Dashboard --> TacticalMap["3D Tilted SAR + AIS Map (OceanMap.tsx)"]
-    Dashboard --> Matrix["Correlation Matrix & Dossier (Matrix.tsx / DossierModal.tsx)"]
-
-    Attribution --> Data["Correlated Vessel Dataset (src/data.ts)"]
-    Attribution --> Dossier["MARPOL Legal Evidence Dossier (DossierModal.tsx)"]
-
-    TrackerWrapper -->|"iframe / postMessage"| TrackerHTML["Standalone MapLibre Tracker (public/tracker.html)"]
-    TrackerHTML -->|"Raster / Vector Tiles"| Tiles["Esri World Imagery / CARTO Positron & Dark Matter"]
-    TrackerHTML <-->|"ws://localhost:3001/ws"| AISBackend["Live AIS WebSocket Feed (Port 3001)"]
-```
-
-### SAR + AIS Attribution Pipeline
-
-The forensic attribution workflow correlates Sentinel-1 radar detections with vessel AIS trajectories:
-
-```mermaid
-flowchart LR
-    SAR["Sentinel-1A SAR Imagery (-8.2 dB VV)"] --> Slick["Slick Morphology & Area Extraction (14.5 km²)"]
-    Slick --> Drift["Eulerian Drift Back-Projection (Wind & Current Vectors)"]
-    AIS["AIS Vessel Trajectories (IMO / MMSI / Heading)"] --> Intersect["Spatio-Temporal Proximity & CPA/TCPA Matching"]
-    Drift --> Intersect
-    Intersect --> Score["Multi-Factor Confidence Ranking (0–100%)"]
-    Score --> Output["MARPOL Annex I Evidence Dossier"]
-```
+- **Command Dashboard (`/`)**:
+  - Interactive **Three.js** 3D tanker visualization (`src/components/ShipScene.tsx`) with animated ocean shaders and radar sweeps.
+  - 3D tilted SAR + AIS tactical map (`src/components/OceanMap.tsx`) with toggleable `SAR`, `AIS`, and `DRIFT` layers and fullscreen mode.
+  - Real-time telemetry ticker, 4-stage detection pipeline, metocean sea-state panel, highest-ranked suspect card, alert stream, correlation matrix, and incident dossier modal.
+- **Who Discharged? Forensic Attribution Suite (`/who-discharged`)**:
+  - Live FastAPI ROI analysis (`/api/v1/analyze`) with fallback demonstration data (`src/data.ts`).
+  - Mobile-interactive suspect rankings (`All`, `High`, `Med`, `Low` filters + search) displaying Closest Point of Approach (CPA), transit time, drift alignment, and **XGBoost + TreeSHAP** attribution factor bars.
+  - Hydrodynamic plume drift back-projection timeline and MARPOL 73/78 Annex I compliance audit.
+- **SAR Lab & PDF Report (`/sar-lab`)**:
+  - Upload Sentinel-1 SAR imagery (`.tif`, `.tiff`, `.png`, `.jpg`, `.npy`) to run **Neeraksh U-Net** slick segmentation and export calibrated forensic PDF reports.
+- **Live AIS Vessel Tracker (`/tracker`)**:
+  - Full-screen **MapLibre GL** vessel tracker (`public/tracker.html`) streaming live vessel positions over WebSockets (`ws://localhost:3001/ws`) from `live_track_ship/`.
+  - Supports Esri World Imagery (Satellite), CARTO Positron (Light), and CARTO Dark Matter basemaps, vessel category/speed filters, search, labels/trails toggles, and raw AIS inspection.
+- **Unified Python Orchestrator (`api_server.py`)**:
+  - Chains CDSE Sentinel-1 GRD retrieval (`aquatrace_sar/cdse_client.py`), Neeraksh U-Net verification (`aquatrace_sar/detector.py`), Open-Meteo + Dąbrowska (2024) Semi-Markov elliptical drift modeling (`aquatrace_drift/model.py`), SQLite/CSV AIS track queries (`aquatrace_ais/`), and XGBoost + TreeSHAP culprit scoring (`aquatrace_ml/predictor.py`).
 
 ---
 
 ## Tech Stack
 
-- **Framework**: React 19, TypeScript 5.7, Vite 8
-- **Styling**: Tailwind CSS v4 (`@tailwindcss/vite`)
-- **3D & Mapping**: Three.js (`three`), MapLibre GL (`maplibre-gl`), Lucide Icons (`lucide-react`)
+### Frontend (`package.json`)
+- **Framework & Language**: React 19, TypeScript 5.7, Vite 8
+- **Styling & UI**: Tailwind CSS v4 (`@tailwindcss/vite`), Lucide React (`lucide-react`)
+- **3D & Mapping**: Three.js (`three`), MapLibre GL (`maplibre-gl`)
 - **Formatting**: `oxfmt`
 
-### Design System
-AquaTrace uses a Neo-Brutalist technical aesthetic defined in `src/index.css`:
-- **Palette**: Cream (`#F6F4EE`), Stark Black (`#111111`), Dark Navy (`#0F2537`), Sky Blue (`#00A8E8`), Crimson (`#EF4444`), Amber (`#FBBF24`)
-- **Typography**: `Syne`, `Instrument Serif`, `Space Mono`, `Plus Jakarta Sans`
+### Python SAR, Drift & ML Backend (`requirements.txt`)
+- **API Server**: FastAPI, Uvicorn (`uvicorn[standard]`), Pydantic, `python-dotenv`, Requests
+- **SAR & Geospatial**: PyTorch (`torch`), `segmentation-models-pytorch`, `huggingface-hub`, `tifffile`, `scikit-image`, Shapely
+- **Drift & ML Attribution**: NumPy, Pandas, SciPy, scikit-learn, XGBoost, `pytest`
+
+### Live AIS Streaming Server (`live_track_ship/package.json`)
+- **Runtime & Libraries**: Node.js (`>=18.0.0`), Express 5, `ws`, `cors`, `dotenv`
+
+---
+
+## Prerequisites
+
+- **Node.js** `>=18.0.0` (`.mise.toml` targets Node `22` and `pnpm` `10.34.3`; `npm` also works)
+- **Python** `3.10+` (for `api_server.py` and the ML/SAR packages in `requirements.txt`)
+- **API Keys**:
+  - `AISSTREAM_API_KEY`: Free key from [aisstream.io](https://aisstream.io) for real-time WebSocket vessel tracking in `live_track_ship/`.
+  - `CDSE_CLIENT_ID` & `CDSE_CLIENT_SECRET`: OAuth client credentials from [Copernicus Data Space Ecosystem](https://dataspace.copernicus.eu) for live Sentinel-1 SAR scene queries.
+
+---
+
+## Installation & Setup
+
+### 1. Clone the Repository
+```bash
+git clone https://github.com/drishyam27/Aquatrace.git
+cd Aquatrace
+```
+
+### 2. Install Frontend Dependencies
+```bash
+npm install
+```
+
+### 3. Install Live AIS Server Dependencies
+```bash
+cd live_track_ship
+npm install
+cd ..
+```
+
+### 4. Set Up Python Environment & Dependencies
+```bash
+python -m venv .venv
+# Windows PowerShell:
+.\.venv\Scripts\Activate.ps1
+# macOS / Linux:
+# source .venv/bin/activate
+
+pip install -r requirements.txt
+```
+
+### 5. Configure Environment Variables
+Copy `.env.example` to `.env` in the root directory (and `live_track_ship/.env.example` to `live_track_ship/.env`):
+
+```env
+# Live Tracking Backend (live_track_ship/)
+AISSTREAM_API_KEY=your_aisstream_api_key_here
+PORT=3001
+VESSEL_STALE_TIMEOUT_MS=7200000
+NODE_ENV=development
+
+# Copernicus Data Space Ecosystem (Sentinel-1 SAR)
+CDSE_CLIENT_ID=your_cdse_client_id_here
+CDSE_CLIENT_SECRET=your_cdse_client_secret_here
+```
+
+*(Optional)* `AIS_DB_PATH` defaults to `data/ais_tracks.db` in `api_server.py`.
+
+---
+
+## Usage
+
+### Run Services Locally
+
+1. **Start the Python FastAPI Backend** (port `8000`):
+   ```bash
+   python -m uvicorn api_server:app --host 0.0.0.0 --port 8000
+   ```
+
+2. **Start the Live AIS Node.js Server** (port `3001`):
+   ```bash
+   cd live_track_ship
+   npm start
+   # or for watch mode:
+   npm run dev
+   ```
+
+3. **Start the Root React + Vite Frontend** (port `8443`):
+   ```bash
+   npm run dev
+   ```
+   The Vite dev server (`vite.config.ts`) automatically proxies `/api/v1` to `http://localhost:8000` and `/live` to `http://localhost:3001` (with WebSocket support). Open:
+   - Dashboard: `http://localhost:8443/`
+   - Who Discharged: `http://localhost:8443/who-discharged`
+   - SAR Lab & PDF Report: `http://localhost:8443/sar-lab`
+   - Live AIS Tracker: `http://localhost:8443/tracker`
+
+*(Note: `start.bat` is also provided on Windows for launching all three services, targeting the `frontend/` directory by default.)*
+
+### Build, Type-Check, Format & Test
+
+```bash
+# TypeScript type-check
+npx tsc --noEmit
+
+# Production Vite build (outputs to dist/)
+npm run build
+
+# Preview production build
+npm run preview
+
+# Format source files with oxfmt
+npm run format
+
+# Run Python test suite
+pytest
+
+# Run Live AIS WebSocket client test (while live_track_ship is running)
+cd live_track_ship && npm run test:client
+```
+
+### Vercel Deployment (Frontend)
+`vercel.json` and `.vercelignore` are configured to deploy the root Vite SPA (`npm run build` → `dist/`) with client-side rewrites for `/`, `/who-discharged`, `/sar-lab`, `/tracker`, and `/tracker.html`. Because `requirements.txt` includes `torch` (>250 MB serverless limit) and `live_track_ship/` requires persistent WebSockets, host `api_server.py` and `live_track_ship/` separately on a persistent container/VM platform (such as Render, Railway, or Fly.io) and set `VITE_FASTAPI_URL` in Vercel environment variables.
 
 ---
 
@@ -89,74 +170,45 @@ AquaTrace uses a Neo-Brutalist technical aesthetic defined in `src/index.css`:
 
 ```text
 Aquatrace/
-├── index.html                  # Vite HTML entry shell
-├── package.json                # Dependencies and npm scripts
-├── vite.config.ts              # Vite + React + Tailwind CSS v4 configuration
+├── index.html                  # Root Vite HTML shell
+├── package.json                # Root React/Vite dependencies and scripts
+├── vite.config.ts              # Vite config, Tailwind CSS v4, and /api/v1 + /live proxies
+├── vercel.json                 # Vercel SPA build & rewrite configuration
+├── .vercelignore               # Excludes ML/Python backend & large assets from Vercel builds
+├── .env.example                # Environment variable template
+├── .mise.toml                  # Node.js (22) & pnpm (10.34.3) toolchain versions
+├── api_server.py               # Unified FastAPI orchestrator (SAR -> Drift -> AIS -> XGBoost)
+├── requirements.txt            # Python dependencies for SAR, drift, ML, and FastAPI
+├── start.bat                   # Windows multi-service launcher script
 ├── public/
 │   ├── favicon.png
-│   └── tracker.html            # Standalone MapLibre GL Live AIS Tracker
-└── src/
-    ├── App.tsx                 # Client-side route dispatcher (/, /who-discharged, /tracker)
-    ├── data.ts                 # Vessel attribution dataset and types
-    ├── index.css               # Tailwind CSS v4 theme tokens and brutalist utilities
-    ├── main.tsx                # React entrypoint
-    ├── router.ts               # Lightweight history/popstate router
-    ├── components/
-    │   ├── DossierModal.tsx    # Incident analysis & legal dossier modal
-    │   ├── Footer.tsx          # Global footer
-    │   ├── Hero.tsx            # Hero banner and KPI grid
-    │   ├── Intel.tsx           # Top candidate card and alert stream
-    │   ├── Matrix.tsx          # Vessel trajectory correlation matrix
-    │   ├── Nav.tsx             # Sticky navigation header
-    │   ├── OceanMap.tsx        # 3D tilted SAR/AIS tactical map
-    │   ├── Pipeline.tsx        # SAR-to-AIS detection pipeline
-    │   ├── Reports.tsx         # Exportable intelligence reports
-    │   ├── SeaState.tsx        # Metocean sea state telemetry
-    │   ├── ShipBlueprint.tsx   # SVG vessel schematic
-    │   ├── ShipScene.tsx       # Three.js 3D tanker scene
-    │   ├── Ticker.tsx          # Realtime telemetry marquee
-    │   ├── tankerModel.ts      # Three.js ocean shader & tanker geometry
-    │   └── ui.tsx              # Shared UI primitives (Container, LiveDot, Badge, MonoLabel)
-    └── pages/
-        ├── Tracker.tsx         # Live AIS Tracker wrapper
-        └── WhoDischarged.tsx   # Forensic attribution investigation page
+│   └── tracker.html            # Standalone MapLibre GL Live AIS Tracker page
+├── src/                        # Root React + TypeScript UI
+│   ├── App.tsx                 # Client router dispatcher (/, /who-discharged, /sar-lab, /tracker)
+│   ├── api.ts                  # FastAPI client & response mappers
+│   ├── data.ts                 # Vessel attribution types & demonstration dataset
+│   ├── index.css               # Tailwind CSS v4 theme & Neo-Brutalist styles
+│   ├── main.tsx                # React DOM entrypoint
+│   ├── router.ts               # Lightweight history/popstate router
+│   ├── components/             # Dashboard UI, Three.js ShipScene, OceanMap, Matrix, DossierModal
+│   └── pages/                  # WhoDischarged.tsx, SarLab.tsx, Tracker.tsx
+├── aquatrace_sar/              # CDSE Sentinel-1 client, Neeraksh U-Net detector, PDF reporter
+├── aquatrace_drift/            # Open-Meteo weather client & Semi-Markov elliptical drift model
+├── aquatrace_ml/               # XGBoost + TreeSHAP culprit predictor & training notebook/scripts
+├── aquatrace_ais/              # AIS loader, spatial-temporal attribution & scoring modules
+├── live_track_ship/            # Express 5 + WebSocket server for AISStream.io live tracking
+├── data/                       # Sample SAR cases (.npz) and demo AIS CSV data
+├── test_images/                # Sample Sentinel-1 GeoTIFF & preview PNG test scenes
+├── tests/                      # Python QA/step tests & live-tracking WebSocket test client
+├── docs/                       # Methodology, architecture notes, and validation reports
+├── frontend/                   # Upstream reference frontend copy
+└── frontend_legacy/            # Legacy static HTML/CSS/JS frontend
 ```
 
 ---
 
-## Getting Started
+## Contributing & License
 
-### Prerequisites
-- Node.js (v20+ recommended)
-- npm or pnpm
+Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) before opening a pull request.
 
-### Installation & Development
-
-```bash
-# Install dependencies
-npm install
-
-# Start the Vite development server (http://localhost:8443)
-npm run dev
-```
-
-### Available Scripts
-
-| Command | Description |
-| :--- | :--- |
-| `npm run dev` | Starts the Vite development server on port `8443` |
-| `npm run build` | Builds the production bundle into `dist/` |
-| `npm run preview` | Previews the production build locally |
-| `npm run format` | Formats source files using `oxfmt` |
-
----
-
-## Disclaimer
-
-This interface is a prototype/demonstration system. Vessel attribution rankings and confidence scores are analytical outputs derived from spatio-temporal modeling and are not legal determinations.
-
----
-
-## License
-
-Licensed under the [MIT License](LICENSE).
+Licensed under the **MIT License** — see [LICENSE](LICENSE) for details (`Copyright (c) 2026 Drishyam Debnath` and `Copyright (c) 2026 zaidsamii`).
